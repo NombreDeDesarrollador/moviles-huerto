@@ -11,7 +11,6 @@ import com.example.huertolindo.data.local.SectorDao
 import com.example.huertolindo.data.local.TareaDao
 import com.example.huertolindo.data.local.UsuarioDao
 import com.example.huertolindo.data.local.ValidacionDao
-import com.example.huertolindo.data.local.entity.UsuarioEntity
 import com.example.huertolindo.data.remote.HuertoApiService
 import com.example.huertolindo.data.remote.BackendAuthResponseDto
 import com.example.huertolindo.data.remote.BackendSectorDto
@@ -19,7 +18,6 @@ import com.example.huertolindo.data.remote.BackendUsuarioDto
 import com.example.huertolindo.data.remote.LoginRequestDto
 import com.example.huertolindo.data.repository.RoomHuertoRepository
 import com.example.huertolindo.domain.model.Sector
-import com.example.huertolindo.domain.security.PasswordHasher
 import com.example.huertolindo.domain.security.PermisosHuerto
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -102,30 +100,18 @@ class RoomHuertoRepositoryTest {
     }
 
     @Test
-    fun autenticarHaceFallbackALocalCuandoFallaServidor() = runTest {
+    fun autenticarPropagaFalloDeServidorSinUsarCredencialesLocales() = runTest {
         coEvery { api.login(any()) } throws IOException("Error de red simulado")
 
-        val salt = PasswordHasher.createSalt()
-        val saltB64 = PasswordHasher.encodeBase64(salt)
-        val hash = PasswordHasher.hash("Pass123!", salt)
-        val hashB64 = PasswordHasher.encodeBase64(hash)
+        var error: IOException? = null
+        try {
+            repository.autenticar("estudiante1@huertolindo.cl", "Pass123!")
+        } catch (exception: IOException) {
+            error = exception
+        }
 
-        val localUserValid = UsuarioEntity(
-            id = "usr-offline",
-            nombre = "Estudiante",
-            apellido = "Local",
-            correo = "estudiante1@huertolindo.cl",
-            perfil = "estudiante",
-            tallerAsignado = "Taller A",
-            passwordSalt = saltB64,
-            passwordHash = hashB64
-        )
-        coEvery { usuarioDao.obtenerPorCorreo("estudiante1@huertolindo.cl") } returns localUserValid
-
-        val usuario = repository.autenticar("estudiante1@huertolindo.cl", "Pass123!")
-
-        assertNotNull(usuario)
-        assertEquals("usr-offline", usuario?.id)
+        assertEquals("Error de red simulado", error?.message)
+        coVerify(exactly = 0) { usuarioDao.obtenerPorCorreo(any()) }
     }
 
     @Test

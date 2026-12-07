@@ -173,6 +173,8 @@ fun RegistroScreen(
                                 errorServidor = "Ya existe una cuenta con este correo."
                             HuertoViewModel.ResultadoRegistro.ErrorDeBaseDeDatos ->
                                 errorServidor = "No se pudo crear la cuenta. Inténtalo nuevamente."
+                            HuertoViewModel.ResultadoRegistro.ErrorDeConexion ->
+                                errorServidor = "No se pudo conectar al backend para crear la cuenta."
                         }
                     }
                 }

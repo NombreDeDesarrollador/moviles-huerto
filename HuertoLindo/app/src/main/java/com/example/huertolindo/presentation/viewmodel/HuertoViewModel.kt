@@ -39,6 +39,7 @@ import com.example.huertolindo.domain.usecase.GestionCultivosUseCase
 import com.example.huertolindo.domain.usecase.GestionReportesUseCase
 import com.example.huertolindo.domain.usecase.GestionSectoresUseCase
 import com.example.huertolindo.domain.usecase.GestionTareasUseCase
+import com.example.huertolindo.presentation.MensajesError
 
 class HuertoViewModel(
     application: Application,
@@ -165,6 +166,8 @@ class HuertoViewModel(
         _errorMessage.value = null
         _errorPersistencia.value = null
         _advertenciaBackend.value = null
+        _errorReportesProblemas.value = null
+        _errorCargaUsuarios.value = null
     }
 
     fun limpiarExito() {
@@ -269,16 +272,15 @@ class HuertoViewModel(
                 _cargandoDatos.value = false
             } catch (exception: SQLiteException) {
                 android.util.Log.e("HuertoViewModel", "No se pudieron cargar los datos locales.", exception)
-                _errorPersistencia.value = "No se pudieron cargar los datos guardados."
+                _errorPersistencia.value = MensajesError.paraUsuario(exception, "cargar los datos guardados")
                 _cargandoDatos.value = false
             } catch (exception: IllegalStateException) {
                 android.util.Log.e("HuertoViewModel", "No se pudieron cargar los datos del huerto.", exception)
-                _errorPersistencia.value = exception.message
-                    ?: "No se pudieron cargar los datos del huerto."
+                _errorPersistencia.value = MensajesError.paraUsuario(exception, "cargar los datos del huerto")
                 _cargandoDatos.value = false
             } catch (exception: Exception) {
                 android.util.Log.e("HuertoViewModel", "No se pudieron cargar los datos del backend.", exception)
-                _errorPersistencia.value = exception.message ?: "No se pudieron cargar los datos del backend."
+                _errorPersistencia.value = MensajesError.paraUsuario(exception, "cargar los datos del huerto")
                 _cargandoDatos.value = false
             }
         }
@@ -313,10 +315,10 @@ class HuertoViewModel(
                 )
             } catch (exception: SQLiteException) {
                 android.util.Log.e("HuertoViewModel", "No se pudo actualizar la vista desde Room.", exception)
-                _errorPersistencia.value = "No se pudieron actualizar los datos guardados."
+                _errorPersistencia.value = MensajesError.paraUsuario(exception, "actualizar los datos guardados")
             } catch (exception: Exception) {
                 android.util.Log.e("HuertoViewModel", "No se pudo actualizar la vista desde el backend.", exception)
-                _errorPersistencia.value = exception.message ?: "No se pudieron actualizar los datos del backend."
+                _errorPersistencia.value = MensajesError.paraUsuario(exception, "actualizar los datos")
             }
         }
     }
@@ -356,7 +358,9 @@ class HuertoViewModel(
                     )
                 }
             } catch (exception: IOException) {
-                onResult(exception.message ?: "No se pudo guardar la fotografía. Inténtalo nuevamente.")
+                val mensaje = MensajesError.paraUsuario(exception, "guardar la fotografía")
+                _errorPersistencia.value = mensaje
+                onResult(mensaje)
                 return@launch
             } catch (exception: SecurityException) {
                 onResult("No se pudo acceder a la fotografía seleccionada.")
@@ -400,12 +404,16 @@ class HuertoViewModel(
             } catch (exception: IOException) {
                 revertirEntregaLocal()
                 android.util.Log.e("HuertoViewModel", "No se pudo sincronizar la entrega con el backend.", exception)
-                onResult("No se pudo enviar la entrega al servidor. Verifica tu conexión e inténtalo nuevamente.")
+                val mensaje = MensajesError.paraUsuario(exception, "enviar la entrega")
+                _errorPersistencia.value = mensaje
+                onResult(mensaje)
                 return@launch
-            } catch (exception: IllegalStateException) {
+            } catch (exception: Exception) {
                 revertirEntregaLocal()
-                android.util.Log.e("HuertoViewModel", "El backend rechazó la entrega.", exception)
-                onResult(exception.message ?: "El servidor no pudo guardar la entrega.")
+                android.util.Log.e("HuertoViewModel", "El backend no pudo completar la entrega.", exception)
+                val mensaje = MensajesError.paraUsuario(exception, "guardar la entrega")
+                _errorPersistencia.value = mensaje
+                onResult(mensaje)
                 return@launch
             }
             onResult(null)
@@ -476,16 +484,22 @@ class HuertoViewModel(
                 onResult(null)
             } catch (exception: IOException) {
                 android.util.Log.e("HuertoViewModel", "No se pudo guardar la fotografía.", exception)
-                onResult(exception.message ?: "No se pudo guardar la fotografía. Inténtalo nuevamente.")
+                val mensaje = MensajesError.paraUsuario(exception, "guardar la fotografía")
+                _errorPersistencia.value = mensaje
+                onResult(mensaje)
             } catch (exception: SecurityException) {
                 android.util.Log.e("HuertoViewModel", "No se pudo leer la fotografía seleccionada.", exception)
                 onResult("No se pudo acceder a la fotografía seleccionada.")
             } catch (exception: SQLiteException) {
                 android.util.Log.e("HuertoViewModel", "No se pudo asociar la fotografía al registro.", exception)
-                onResult("No se pudo guardar la fotografía en el registro.")
-            } catch (exception: IllegalStateException) {
+                val mensaje = MensajesError.paraUsuario(exception, "guardar la fotografía")
+                _errorPersistencia.value = mensaje
+                onResult(mensaje)
+            } catch (exception: Exception) {
                 android.util.Log.e("HuertoViewModel", "La base local no pudo guardar la fotografía.", exception)
-                onResult("No se pudo guardar la fotografía. Inténtalo nuevamente.")
+                val mensaje = MensajesError.paraUsuario(exception, "guardar la fotografía")
+                _errorPersistencia.value = mensaje
+                onResult(mensaje)
             }
         }
     }
@@ -657,7 +671,12 @@ class HuertoViewModel(
                 onResult(_errorPersistencia.value)
             } catch (exception: IllegalStateException) {
                 android.util.Log.e("HuertoViewModel", "No se pudo completar el rechazo de la tarea.", exception)
-                _errorPersistencia.value = exception.message ?: "No se pudo guardar el rechazo."
+                _errorPersistencia.value = MensajesError.paraUsuario(exception, "guardar el rechazo")
+                refrescarSnapshot()
+                onResult(_errorPersistencia.value)
+            } catch (exception: Exception) {
+                android.util.Log.e("HuertoViewModel", "El backend no pudo guardar el rechazo de la tarea.", exception)
+                _errorPersistencia.value = MensajesError.paraUsuario(exception, "guardar el rechazo")
                 refrescarSnapshot()
                 onResult(_errorPersistencia.value)
             }
@@ -829,15 +848,27 @@ class HuertoViewModel(
                 onResult(null)
             } catch (exception: IOException) {
                 android.util.Log.e("HuertoViewModel", "No se pudo guardar la fotografía del reporte.", exception)
-                _errorReportesProblemas.value = "No se pudo guardar la fotografía del reporte."
+                val mensaje = MensajesError.paraUsuario(exception, "guardar el reporte")
+                _errorPersistencia.value = mensaje
+                _errorReportesProblemas.value = mensaje
                 onResult(errorReportesProblemas)
             } catch (exception: SQLiteException) {
                 android.util.Log.e("HuertoViewModel", "No se pudo guardar el reporte del huerto.", exception)
-                _errorReportesProblemas.value = "No se pudo guardar el reporte en la base de datos."
+                val mensaje = MensajesError.paraUsuario(exception, "guardar el reporte")
+                _errorPersistencia.value = mensaje
+                _errorReportesProblemas.value = mensaje
                 onResult(errorReportesProblemas)
             } catch (exception: IllegalStateException) {
                 android.util.Log.e("HuertoViewModel", "El reporte no cumple sus relaciones locales.", exception)
-                _errorReportesProblemas.value = exception.message ?: "No se pudo guardar el reporte."
+                val mensaje = MensajesError.paraUsuario(exception, "guardar el reporte")
+                _errorPersistencia.value = mensaje
+                _errorReportesProblemas.value = mensaje
+                onResult(errorReportesProblemas)
+            } catch (exception: Exception) {
+                android.util.Log.e("HuertoViewModel", "No se pudo enviar el reporte al backend.", exception)
+                val mensaje = MensajesError.paraUsuario(exception, "guardar el reporte")
+                _errorPersistencia.value = mensaje
+                _errorReportesProblemas.value = mensaje
                 onResult(errorReportesProblemas)
             }
         }
@@ -860,7 +891,12 @@ class HuertoViewModel(
                 _errorReportesProblemas.value = null
             } catch (exception: SQLiteException) {
                 android.util.Log.e("HuertoViewModel", "No se pudieron consultar los reportes del huerto.", exception)
-                _errorReportesProblemas.value = "No se pudieron cargar los reportes de problemas."
+                _errorReportesProblemas.value =
+                    MensajesError.paraUsuario(exception, "cargar los reportes de problemas")
+            } catch (exception: Exception) {
+                android.util.Log.e("HuertoViewModel", "No se pudieron consultar los reportes del backend.", exception)
+                _errorReportesProblemas.value =
+                    MensajesError.paraUsuario(exception, "cargar los reportes de problemas")
             } finally {
                 _cargandoReportesProblemas.value = false
             }
@@ -915,7 +951,13 @@ class HuertoViewModel(
                 onResult(errorReportesProblemas)
             } catch (exception: IllegalStateException) {
                 android.util.Log.e("HuertoViewModel", "El reporte no pudo actualizarse.", exception)
-                _errorReportesProblemas.value = exception.message ?: "No se pudo actualizar el reporte."
+                _errorReportesProblemas.value =
+                    MensajesError.paraUsuario(exception, "actualizar el reporte")
+                onResult(errorReportesProblemas)
+            } catch (exception: Exception) {
+                android.util.Log.e("HuertoViewModel", "El backend no pudo actualizar el reporte.", exception)
+                _errorReportesProblemas.value =
+                    MensajesError.paraUsuario(exception, "actualizar el reporte")
                 onResult(errorReportesProblemas)
             }
         }
@@ -1131,8 +1173,8 @@ class HuertoViewModel(
                 _usuariosDisponibles.value = usuarios
                 _errorCargaUsuarios.value = null
             } catch (exception: Exception) {
-                _errorCargaUsuarios.value = exception.message
-                    ?: "No se pudieron cargar los estudiantes desde el backend."
+                _errorCargaUsuarios.value =
+                    MensajesError.paraUsuario(exception, "cargar los usuarios")
                 android.util.Log.e("HuertoViewModel", errorCargaUsuarios!!, exception)
             }
         }
@@ -1209,18 +1251,21 @@ class HuertoViewModel(
                 _errorMessage.value = null
             } catch (exception: SQLiteException) {
                 android.util.Log.e("HuertoViewModel", "No se pudo persistir un cambio del huerto.", exception)
-                _errorPersistencia.value = "No se pudo guardar el cambio en la base de datos."
-                _errorMessage.value = "No se pudo guardar el cambio en la base de datos."
+                val mensaje = MensajesError.paraUsuario(exception, "guardar el cambio")
+                _errorPersistencia.value = mensaje
+                _errorMessage.value = mensaje
                 refrescarSnapshot()
             } catch (exception: IllegalStateException) {
                 android.util.Log.e("HuertoViewModel", "No se pudo completar la operación del huerto.", exception)
-                _errorPersistencia.value = exception.message ?: "No se pudo guardar el cambio."
-                _errorMessage.value = exception.message ?: "No se pudo guardar el cambio."
+                val mensaje = MensajesError.paraUsuario(exception, "guardar el cambio")
+                _errorPersistencia.value = mensaje
+                _errorMessage.value = mensaje
                 refrescarSnapshot()
             } catch (exception: Exception) {
                 android.util.Log.e("HuertoViewModel", "Error al procesar la operación.", exception)
-                _errorPersistencia.value = exception.message ?: "Ocurrió un error inesperado."
-                _errorMessage.value = exception.message ?: "Ocurrió un error inesperado."
+                val mensaje = MensajesError.paraUsuario(exception, "guardar el cambio")
+                _errorPersistencia.value = mensaje
+                _errorMessage.value = mensaje
                 refrescarSnapshot()
             } finally {
                 _isLoading.value = false
@@ -1236,18 +1281,31 @@ class HuertoViewModel(
         viewModelScope.launch {
             _isLoading.value = true
             _errorMessage.value = null
+            _errorPersistencia.value = null
             val resultado = try {
                 val usuario = withContext(ioDispatcher) {
                     authUseCase.autenticar(correo, password)
                 }
                 usuario?.let { ResultadoInicioSesion.Exito(it) } ?: ResultadoInicioSesion.CredencialesInvalidas
             } catch (exception: SQLiteException) {
+                val mensaje = MensajesError.paraUsuario(exception, "iniciar sesión")
+                _errorMessage.value = mensaje
+                _errorPersistencia.value = mensaje
                 ResultadoInicioSesion.ErrorDeBaseDeDatos
             } catch (exception: java.security.GeneralSecurityException) {
+                val mensaje = MensajesError.paraUsuario(exception, "iniciar sesión")
+                _errorMessage.value = mensaje
+                _errorPersistencia.value = mensaje
                 ResultadoInicioSesion.ErrorDeBaseDeDatos
             } catch (exception: IllegalArgumentException) {
                 android.util.Log.e("HuertoViewModel", "Las credenciales guardadas no tienen un formato válido.", exception)
                 ResultadoInicioSesion.ErrorDeBaseDeDatos
+            } catch (exception: Exception) {
+                android.util.Log.e("HuertoViewModel", "No se pudo iniciar sesión con el backend.", exception)
+                val mensaje = MensajesError.paraUsuario(exception, "iniciar sesión")
+                _errorMessage.value = mensaje
+                _errorPersistencia.value = mensaje
+                ResultadoInicioSesion.ErrorDeConexion
             } finally {
                 _isLoading.value = false
             }
@@ -1276,6 +1334,8 @@ class HuertoViewModel(
     ) {
         viewModelScope.launch {
             _isLoading.value = true
+            _errorMessage.value = null
+            _errorPersistencia.value = null
             val resultado = try {
                 withContext(ioDispatcher) {
                     authUseCase.registrarUsuario(nombre, apellido, correo, password, tallerAsignado)
@@ -1284,9 +1344,21 @@ class HuertoViewModel(
             } catch (exception: SQLiteConstraintException) {
                 ResultadoRegistro.CorreoYaRegistrado
             } catch (exception: SQLiteException) {
+                val mensaje = MensajesError.paraUsuario(exception, "crear la cuenta")
+                _errorMessage.value = mensaje
+                _errorPersistencia.value = mensaje
                 ResultadoRegistro.ErrorDeBaseDeDatos
             } catch (exception: java.security.GeneralSecurityException) {
+                val mensaje = MensajesError.paraUsuario(exception, "crear la cuenta")
+                _errorMessage.value = mensaje
+                _errorPersistencia.value = mensaje
                 ResultadoRegistro.ErrorDeBaseDeDatos
+            } catch (exception: Exception) {
+                android.util.Log.e("HuertoViewModel", "No se pudo registrar la cuenta con el backend.", exception)
+                val mensaje = MensajesError.paraUsuario(exception, "crear la cuenta")
+                _errorMessage.value = mensaje
+                _errorPersistencia.value = mensaje
+                ResultadoRegistro.ErrorDeConexion
             } finally {
                 _isLoading.value = false
             }
@@ -1311,6 +1383,8 @@ class HuertoViewModel(
             }
 
             _isLoading.value = true
+            _errorMessage.value = null
+            _errorPersistencia.value = null
             val resultado = try {
                 val ok = withContext(ioDispatcher) {
                     authUseCase.registrarAdministrador(nombre, apellido, correo, password, administradorId)
@@ -1323,9 +1397,21 @@ class HuertoViewModel(
             } catch (exception: SQLiteConstraintException) {
                 ResultadoRegistroAdministrador.CorreoYaRegistrado
             } catch (exception: SQLiteException) {
+                val mensaje = MensajesError.paraUsuario(exception, "registrar el administrador")
+                _errorMessage.value = mensaje
+                _errorPersistencia.value = mensaje
                 ResultadoRegistroAdministrador.ErrorDeBaseDeDatos
             } catch (exception: java.security.GeneralSecurityException) {
+                val mensaje = MensajesError.paraUsuario(exception, "registrar el administrador")
+                _errorMessage.value = mensaje
+                _errorPersistencia.value = mensaje
                 ResultadoRegistroAdministrador.ErrorDeBaseDeDatos
+            } catch (exception: Exception) {
+                android.util.Log.e("HuertoViewModel", "No se pudo registrar el administrador en el backend.", exception)
+                val mensaje = MensajesError.paraUsuario(exception, "registrar el administrador")
+                _errorMessage.value = mensaje
+                _errorPersistencia.value = mensaje
+                ResultadoRegistroAdministrador.ErrorDeConexion
             } finally {
                 _isLoading.value = false
             }
@@ -1351,12 +1437,14 @@ class HuertoViewModel(
         data class Exito(val usuario: Usuario) : ResultadoInicioSesion
         data object CredencialesInvalidas : ResultadoInicioSesion
         data object ErrorDeBaseDeDatos : ResultadoInicioSesion
+        data object ErrorDeConexion : ResultadoInicioSesion
     }
 
     sealed interface ResultadoRegistro {
         data object Exito : ResultadoRegistro
         data object CorreoYaRegistrado : ResultadoRegistro
         data object ErrorDeBaseDeDatos : ResultadoRegistro
+        data object ErrorDeConexion : ResultadoRegistro
     }
 
     sealed interface ResultadoRegistroAdministrador {
@@ -1364,6 +1452,7 @@ class HuertoViewModel(
         data object CorreoYaRegistrado : ResultadoRegistroAdministrador
         data object NoAutorizado : ResultadoRegistroAdministrador
         data object ErrorDeBaseDeDatos : ResultadoRegistroAdministrador
+        data object ErrorDeConexion : ResultadoRegistroAdministrador
     }
 
     companion object {

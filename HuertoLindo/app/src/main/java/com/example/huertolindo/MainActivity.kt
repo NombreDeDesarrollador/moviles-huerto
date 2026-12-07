@@ -12,7 +12,12 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -21,7 +26,10 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.shape.RoundedCornerShape
 import com.example.huertolindo.domain.security.PermisosHuerto
 import com.example.huertolindo.presentation.screens.*
 import com.example.huertolindo.presentation.theme.HuertoLindoTheme
@@ -44,6 +52,9 @@ class MainActivity : ComponentActivity() {
                     color = MaterialTheme.colorScheme.background
                 ) {
                     val huertoState by huertoViewModel.uiState.collectAsState()
+                    val mensajeErrorGlobal = huertoState.errorPersistencia
+                        ?: huertoState.errorReportesProblemas
+                        ?: huertoState.errorCargaUsuarios
                     var pantallaActual by rememberSaveable { mutableStateOf("login") }
                     var direccionNavegacion by remember { mutableStateOf(1) }
                     var historialPantallas by rememberSaveable {
@@ -85,22 +96,49 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
-                    AnimatedContent(
-                        targetState = pantallaActual,
-                        modifier = Modifier.fillMaxSize(),
-                        transitionSpec = {
-                            val direccion = if (direccionNavegacion > 0) {
-                                AnimatedContentTransitionScope.SlideDirection.Left
-                            } else {
-                                AnimatedContentTransitionScope.SlideDirection.Right
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        mensajeErrorGlobal?.let { mensaje ->
+                            Surface(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.errorContainer
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text("⚠️")
+                                    Text(
+                                        text = mensaje,
+                                        modifier = Modifier.weight(1f),
+                                        color = MaterialTheme.colorScheme.onErrorContainer,
+                                        style = MaterialTheme.typography.bodyMedium
+                                    )
+                                    TextButton(onClick = huertoViewModel::limpiarError) {
+                                        Text("Cerrar")
+                                    }
+                                }
                             }
-                            (fadeIn(animationSpec = tween(300)) +
-                                slideIntoContainer(direccion, animationSpec = tween(300))) togetherWith
-                                (fadeOut(animationSpec = tween(300)) +
-                                    slideOutOfContainer(direccion, animationSpec = tween(300)))
-                        },
-                        label = "screen-navigation"
-                    ) { pantalla ->
+                        }
+                        AnimatedContent(
+                            targetState = pantallaActual,
+                            modifier = Modifier.weight(1f).fillMaxWidth(),
+                            transitionSpec = {
+                                val direccion = if (direccionNavegacion > 0) {
+                                    AnimatedContentTransitionScope.SlideDirection.Left
+                                } else {
+                                    AnimatedContentTransitionScope.SlideDirection.Right
+                                }
+                                (fadeIn(animationSpec = tween(300)) +
+                                    slideIntoContainer(direccion, animationSpec = tween(300))) togetherWith
+                                    (fadeOut(animationSpec = tween(300)) +
+                                        slideOutOfContainer(direccion, animationSpec = tween(300)))
+                            },
+                            label = "screen-navigation"
+                        ) { pantalla ->
                         when {
                             pantalla !in setOf("login", "registro") &&
                                 huertoState.usuarioActual == null &&
@@ -270,6 +308,7 @@ class MainActivity : ComponentActivity() {
                                 )
                             }
                         }
+                    }
                     }
                 }
             }

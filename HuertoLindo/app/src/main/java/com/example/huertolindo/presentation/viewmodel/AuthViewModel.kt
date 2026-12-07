@@ -11,6 +11,7 @@ import com.example.huertolindo.domain.model.Usuario
 import com.example.huertolindo.domain.repository.HuertoRepository
 import com.example.huertolindo.domain.security.PermisosHuerto
 import com.example.huertolindo.domain.usecase.AuthUseCase
+import com.example.huertolindo.presentation.MensajesError
 import com.example.huertolindo.presentation.state.AuthUiState
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -61,11 +62,19 @@ class AuthViewModel(
                 }
                 usuario?.let { ResultadoInicioSesion.Exito(it) } ?: ResultadoInicioSesion.CredencialesInvalidas
             } catch (e: SQLiteException) {
+                _uiState.update {
+                    it.copy(errorMessage = MensajesError.paraUsuario(e, "iniciar sesión"))
+                }
                 ResultadoInicioSesion.ErrorDeBaseDeDatos
             } catch (e: java.security.GeneralSecurityException) {
+                _uiState.update {
+                    it.copy(errorMessage = MensajesError.paraUsuario(e, "iniciar sesión"))
+                }
                 ResultadoInicioSesion.ErrorDeBaseDeDatos
             } catch (e: Exception) {
-                ResultadoInicioSesion.ErrorDeBaseDeDatos
+                val mensaje = MensajesError.paraUsuario(e, "iniciar sesión")
+                _uiState.update { it.copy(errorMessage = mensaje) }
+                ResultadoInicioSesion.ErrorDeConexion
             } finally {
                 _uiState.update { it.copy(isLoading = false) }
             }
@@ -96,8 +105,15 @@ class AuthViewModel(
                 ResultadoRegistro.Exito
             } catch (e: SQLiteConstraintException) {
                 ResultadoRegistro.CorreoYaRegistrado
-            } catch (e: Exception) {
+            } catch (e: SQLiteException) {
+                _uiState.update {
+                    it.copy(errorMessage = MensajesError.paraUsuario(e, "crear la cuenta"))
+                }
                 ResultadoRegistro.ErrorDeBaseDeDatos
+            } catch (e: Exception) {
+                val mensaje = MensajesError.paraUsuario(e, "crear la cuenta")
+                _uiState.update { it.copy(errorMessage = mensaje) }
+                ResultadoRegistro.ErrorDeConexion
             } finally {
                 _uiState.update { it.copy(isLoading = false) }
             }
@@ -126,8 +142,15 @@ class AuthViewModel(
                 if (ok) ResultadoRegistroAdministrador.Exito else ResultadoRegistroAdministrador.NoAutorizado
             } catch (e: SQLiteConstraintException) {
                 ResultadoRegistroAdministrador.CorreoYaRegistrado
-            } catch (e: Exception) {
+            } catch (e: SQLiteException) {
+                _uiState.update {
+                    it.copy(errorMessage = MensajesError.paraUsuario(e, "registrar el administrador"))
+                }
                 ResultadoRegistroAdministrador.ErrorDeBaseDeDatos
+            } catch (e: Exception) {
+                val mensaje = MensajesError.paraUsuario(e, "registrar el administrador")
+                _uiState.update { it.copy(errorMessage = mensaje) }
+                ResultadoRegistroAdministrador.ErrorDeConexion
             } finally {
                 _uiState.update { it.copy(isLoading = false) }
             }
@@ -157,7 +180,9 @@ class AuthViewModel(
                 val usuarios = withContext(ioDispatcher) { huertoRepository.obtenerUsuarios() }
                 _uiState.update { it.copy(usuariosDisponibles = usuarios, errorCargaUsuarios = null) }
             } catch (e: Exception) {
-                _uiState.update { it.copy(errorCargaUsuarios = "No se pudieron cargar los usuarios.") }
+                _uiState.update {
+                    it.copy(errorCargaUsuarios = MensajesError.paraUsuario(e, "cargar los usuarios"))
+                }
             }
         }
     }
@@ -169,12 +194,14 @@ class AuthViewModel(
         data class Exito(val usuario: Usuario) : ResultadoInicioSesion
         data object CredencialesInvalidas : ResultadoInicioSesion
         data object ErrorDeBaseDeDatos : ResultadoInicioSesion
+        data object ErrorDeConexion : ResultadoInicioSesion
     }
 
     sealed interface ResultadoRegistro {
         data object Exito : ResultadoRegistro
         data object CorreoYaRegistrado : ResultadoRegistro
         data object ErrorDeBaseDeDatos : ResultadoRegistro
+        data object ErrorDeConexion : ResultadoRegistro
     }
 
     sealed interface ResultadoRegistroAdministrador {
@@ -182,5 +209,6 @@ class AuthViewModel(
         data object CorreoYaRegistrado : ResultadoRegistroAdministrador
         data object NoAutorizado : ResultadoRegistroAdministrador
         data object ErrorDeBaseDeDatos : ResultadoRegistroAdministrador
+        data object ErrorDeConexion : ResultadoRegistroAdministrador
     }
 }

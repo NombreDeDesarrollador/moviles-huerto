@@ -262,7 +262,9 @@ class RoomHuertoRepository(
                     throw SQLiteConstraintException("Correo ya registrado")
                 }
             }
-            if (response.code() == 401 || response.code() == 403) return false
+            if (response.code() == 401 || response.code() == 403) {
+                throw BackendResponseException("registrar el administrador", response.code())
+            }
             val usuarioRemoto = response.requireBody("registrar el administrador")
             usuario.copy(id = usuarioRemoto.id.toString())
         }
@@ -306,7 +308,19 @@ class RoomHuertoRepository(
                 "El backend no está disponible; se cargará el snapshot local de Room.",
                 exception
             )
-            return cargarSnapshotLocal()
+            return cargarSnapshotLocal().copy(
+                advertencia = "No se puede conectar al backend. Se muestran los últimos datos guardados localmente."
+            )
+        } catch (exception: BackendResponseException) {
+            android.util.Log.e(
+                "RoomHuertoRepository",
+                exception.mensajeParaUsuario("cargar los datos del huerto"),
+                exception
+            )
+            return cargarSnapshotLocal().copy(
+                advertencia = exception.mensajeParaUsuario("cargar los datos del huerto") +
+                    " Se muestran los últimos datos guardados localmente."
+            )
         }
 
         val sectores = sectoresDto.map { it.backendSectorToDomain() }
@@ -319,8 +333,14 @@ class RoomHuertoRepository(
             try {
                 apiService.obtenerTareasBackend().requireBody("tareas")
             } catch (exception: IOException) {
-                advertencia = "No se pudieron cargar las tareas del backend; los sectores y cultivos sí se sincronizaron."
+                advertencia = "No se pudo conectar al backend para cargar las tareas. " +
+                    "Los sectores y cultivos sí se sincronizaron."
                 android.util.Log.w("RoomHuertoRepository", advertencia, exception)
+                null
+            } catch (exception: BackendResponseException) {
+                advertencia = exception.mensajeParaUsuario("cargar las tareas") +
+                    " Los sectores y cultivos sí se sincronizaron."
+                android.util.Log.e("RoomHuertoRepository", advertencia, exception)
                 null
             } catch (exception: IllegalStateException) {
                 val detalle = exception.message
@@ -342,10 +362,19 @@ class RoomHuertoRepository(
             null
         } else {
             try {
-                val resp = apiService.obtenerEvidencias()
-                if (resp.isSuccessful) resp.body() else null
-            } catch (exception: Exception) {
-                android.util.Log.w("RoomHuertoRepository", "No se pudieron cargar las evidencias del backend", exception)
+                apiService.obtenerEvidencias().requireBody("evidencias")
+            } catch (exception: IOException) {
+                advertencia = advertencia ?: "No se puede conectar al backend para cargar las evidencias."
+                android.util.Log.w("RoomHuertoRepository", advertencia, exception)
+                null
+            } catch (exception: BackendResponseException) {
+                advertencia = advertencia ?: exception.mensajeParaUsuario("cargar las evidencias")
+                android.util.Log.e("RoomHuertoRepository", advertencia, exception)
+                null
+            } catch (exception: IllegalStateException) {
+                advertencia = advertencia ?: exception.message
+                    ?: "El backend no devolvió las evidencias solicitadas."
+                android.util.Log.e("RoomHuertoRepository", advertencia, exception)
                 null
             }
         }
@@ -470,9 +499,6 @@ class RoomHuertoRepository(
     }
 
     override suspend fun guardarEvidencia(evidencia: Evidencia) {
-        try {
-            // API upload if needed
-        } catch (_: Exception) {}
         database.evidenciaDao().insertar(evidencia.toEntity())
     }
 
@@ -497,25 +523,30 @@ class RoomHuertoRepository(
             cultivoId = if (tipoAsociacion == TipoAsociacionEvidencia.CULTIVO) entidadId else null,
             reporteId = if (tipoAsociacion == TipoAsociacionEvidencia.REPORTE) entidadId else null
         )
-        try {
-            if (apiService != null) {
+        if (apiService != null) {
+            try {
                 val archivo = File(evidencia.rutaArchivo)
-                if (archivo.exists()) {
-                    val reqFile = archivo.asRequestBody("image/jpeg".toMediaTypeOrNull())
-                    val part = MultipartBody.Part.createFormData("file", archivo.name, reqFile)
-                    val tipoStr = when (tipoAsociacion) {
-                        TipoAsociacionEvidencia.TAREA -> "TAREA"
-                        TipoAsociacionEvidencia.CULTIVO -> "CULTIVO"
-                        TipoAsociacionEvidencia.REPORTE -> "REPORTE"
-                    }
-                    val tareaPart = if (tipoAsociacion == TipoAsociacionEvidencia.TAREA) entidadId.toRequestBody("text/plain".toMediaTypeOrNull()) else null
-                    val comPart = evidencia.descripcion.toRequestBody("text/plain".toMediaTypeOrNull())
-                    val tipoPart = tipoStr.toRequestBody("text/plain".toMediaTypeOrNull())
-                    val entPart = entidadId.toRequestBody("text/plain".toMediaTypeOrNull())
-                    apiService.subirEvidencia(part, tareaPart, comPart, tipoPart, entPart)
+                if (!archivo.isFile) {
+                    throw IOException("No se encontró la fotografía que se debe enviar al backend.")
                 }
+                val reqFile = archivo.asRequestBody("image/jpeg".toMediaTypeOrNull())
+                val part = MultipartBody.Part.createFormData("file", archivo.name, reqFile)
+                val tipoStr = when (tipoAsociacion) {
+                    TipoAsociacionEvidencia.TAREA -> "TAREA"
+                    TipoAsociacionEvidencia.CULTIVO -> "CULTIVO"
+                    TipoAsociacionEvidencia.REPORTE -> "REPORTE"
+                }
+                val tareaPart = if (tipoAsociacion == TipoAsociacionEvidencia.TAREA) entidadId.toRequestBody("text/plain".toMediaTypeOrNull()) else null
+                val comPart = evidencia.descripcion.toRequestBody("text/plain".toMediaTypeOrNull())
+                val tipoPart = tipoStr.toRequestBody("text/plain".toMediaTypeOrNull())
+                val entPart = entidadId.toRequestBody("text/plain".toMediaTypeOrNull())
+                apiService.subirEvidencia(part, tareaPart, comPart, tipoPart, entPart)
+                    .requireBody("subir evidencia")
+            } catch (exception: Exception) {
+                eliminarArchivoEvidencia(evidencia.rutaArchivo)
+                throw exception
             }
-        } catch (_: Exception) {}
+        }
         var guardada = false
         try {
             database.evidenciaDao().insertar(evidencia.toEntity())
@@ -810,21 +841,22 @@ class RoomHuertoRepository(
             descripcion = "Imagen referencial de ${reporte.tipoProblema}",
             reporteId = reporte.id
         )
+        var guardada = false
         try {
             if (apiService != null) {
-                apiService.guardarReporte(reporte.toDto())
+                apiService.guardarReporte(reporte.toDto()).requireBody("crear reporte")
                 val archivo = File(evidencia.rutaArchivo)
-                if (archivo.exists()) {
-                    val reqFile = archivo.asRequestBody("image/jpeg".toMediaTypeOrNull())
-                    val part = MultipartBody.Part.createFormData("file", archivo.name, reqFile)
-                    val comPart = evidencia.descripcion.toRequestBody("text/plain".toMediaTypeOrNull())
-                    val tipoPart = "REPORTE".toRequestBody("text/plain".toMediaTypeOrNull())
-                    val entidadIdPart = reporte.id.toRequestBody("text/plain".toMediaTypeOrNull())
-                    apiService.subirEvidencia(part, null, comPart, tipoPart, entidadIdPart)
+                if (!archivo.isFile) {
+                    throw IOException("No se encontró la fotografía que se debe enviar al backend.")
                 }
+                val reqFile = archivo.asRequestBody("image/jpeg".toMediaTypeOrNull())
+                val part = MultipartBody.Part.createFormData("file", archivo.name, reqFile)
+                val comPart = evidencia.descripcion.toRequestBody("text/plain".toMediaTypeOrNull())
+                val tipoPart = "REPORTE".toRequestBody("text/plain".toMediaTypeOrNull())
+                val entidadIdPart = reporte.id.toRequestBody("text/plain".toMediaTypeOrNull())
+                apiService.subirEvidencia(part, null, comPart, tipoPart, entidadIdPart)
+                    .requireBody("subir fotografía del reporte")
             }
-        } catch (_: Exception) {}
-        try {
             database.withTransaction {
                 database.sectorDao().asegurar(sector.toEntity())
                 cultivo?.let { database.cultivoDao().asegurar(it.toEntity()) }
@@ -832,26 +864,23 @@ class RoomHuertoRepository(
                 database.reporteProblemaDao().insertar(reporte.toEntity())
                 database.evidenciaDao().insertar(evidencia.toEntity())
             }
-        } catch (exception: RuntimeException) {
-            eliminarArchivoEvidencia(evidencia.rutaArchivo)
-            throw exception
+            guardada = true
+        } finally {
+            if (!guardada) eliminarArchivoEvidencia(evidencia.rutaArchivo)
         }
     }
 
     override suspend fun obtenerReportesProblema(usuarioId: String?): List<ReporteProblema> {
-        try {
-            if (apiService != null) {
-                val response = apiService.obtenerReportes()
-                if (response.isSuccessful && response.body() != null) {
-                    val reportes = response.body()!!.map { it.toDomain() }
-                    database.withTransaction {
-                        reportes.forEach { database.reporteProblemaDao().insertar(it.toEntity()) }
-                    }
-                    if (usuarioId == null) return reportes
-                    return reportes.filter { it.usuarioId == usuarioId }
-                }
+        if (apiService != null) {
+            val reportes = apiService.obtenerReportes()
+                .requireBody("reportes")
+                .map { it.toDomain() }
+            database.withTransaction {
+                reportes.forEach { database.reporteProblemaDao().insertar(it.toEntity()) }
             }
-        } catch (_: Exception) {}
+            if (usuarioId == null) return reportes
+            return reportes.filter { it.usuarioId == usuarioId }
+        }
         return if (usuarioId == null) {
             database.reporteProblemaDao().obtenerTodos().map { it.toDomain() }
         } else {
@@ -860,9 +889,8 @@ class RoomHuertoRepository(
     }
 
     override suspend fun actualizarReporte(reporte: ReporteProblema) {
-        try {
-            apiService?.actualizarReporte(reporte.id, reporte.toDto())
-        } catch (_: Exception) {}
+        apiService?.actualizarReporte(reporte.id, reporte.toDto())
+            ?.requireSuccessful("actualizar reporte")
         database.reporteProblemaDao().actualizar(reporte.toEntity())
     }
 

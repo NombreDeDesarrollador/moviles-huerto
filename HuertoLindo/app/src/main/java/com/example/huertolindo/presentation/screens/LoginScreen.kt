@@ -149,6 +149,8 @@ fun LoginScreen(
                                 mensajeError = "El correo o la contraseña no son correctos."
                             HuertoViewModel.ResultadoInicioSesion.ErrorDeBaseDeDatos ->
                                 mensajeError = "No se pudo acceder a la base de datos local."
+                            HuertoViewModel.ResultadoInicioSesion.ErrorDeConexion ->
+                                mensajeError = "No se pudo comunicar con el backend. Revisa la conexión y vuelve a intentar."
                         }
                     }
                 }
