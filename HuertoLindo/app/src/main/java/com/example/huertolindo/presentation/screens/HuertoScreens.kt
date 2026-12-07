@@ -109,7 +109,7 @@ fun SectoresScreen(
             Button(onClick = {
                 sectorEnEdicionId = null
                 mostrarFormulario = true
-            }) { Text("Agregar sector") }
+            }) { Text("➕ Agregar sector") }
             AnimatedVisibility(visible = error != null) {
                 Text(error ?: "", color = MaterialTheme.colorScheme.error)
             }
@@ -130,7 +130,7 @@ fun SectoresScreen(
                     uiState.errorPersistencia.orEmpty(),
                     color = MaterialTheme.colorScheme.error
                 )
-                "vacio" -> Text("Todavía no hay sectores registrados.")
+                "vacio" -> Text("🌱 Todavía no hay sectores registrados.")
                 else -> LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -141,14 +141,47 @@ fun SectoresScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .animateItem()
-                                .animateContentSize()
+                                .animateContentSize(),
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.primaryContainer
+                            ),
                         ) {
-                            Column(Modifier.padding(16.dp)) {
-                                Text(sector.nombre, style = MaterialTheme.typography.titleMedium)
-                                Text("Ubicación: ${sector.ubicacion.ifBlank { "Sin ubicación registrada" }}")
-                                Text(sector.descripcion)
-                                HuertoStatusChip(sector.estado)
-                                Text("${uiState.cultivos.count { it.sectorId == sector.id }} cultivos")
+                            Column(
+                                Modifier.padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Row(
+                                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    HuertoEmojiBadge("🌱")
+                                    Text(
+                                        sector.nombre,
+                                        style = MaterialTheme.typography.titleMedium.copy(
+                                            fontWeight = FontWeight.SemiBold
+                                        ),
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                                    )
+                                }
+                                Text(
+                                    "📍 Ubicación: ${sector.ubicacion.ifBlank { "Sin ubicación registrada" }}",
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                                if (sector.descripcion.isNotBlank()) {
+                                    Text(
+                                        "📝 ${sector.descripcion}",
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                                    )
+                                }
+                                Row(
+                                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    HuertoStatusChip(sector.estado)
+                                    HuertoStatusChip(
+                                        "🪴 ${uiState.cultivos.count { it.sectorId == sector.id }} cultivos"
+                                    )
+                                }
                                 AnimatedVisibility(
                                     visible = sector.estado == "En mantenimiento",
                                     enter = expandVertically() + fadeIn(),
@@ -160,10 +193,10 @@ fun SectoresScreen(
                                     OutlinedButton(onClick = {
                                         sectorEnEdicionId = sector.id
                                         mostrarFormulario = true
-                                    }) { Text("Editar sector") }
+                                    }) { Text("✏️ Editar sector") }
                                     OutlinedButton(onClick = {
                                         sectorAEliminar = sector
-                                    }) { Text("Eliminar sector") }
+                                    }) { Text("🗑️ Eliminar sector") }
                                 }
                             }
                         }
@@ -393,7 +426,7 @@ fun CultivosScreen(viewModel: HuertoViewModel, onBack: () -> Unit) {
             onClick = { mostrarFormulario = true },
             enabled = uiState.sectores.isNotEmpty() && viewModel.esAdministrador
         ) {
-            Text("Crear cultivo")
+            Text("➕ Crear cultivo")
         }
         Crossfade(
             targetState = estadoLista,
@@ -406,7 +439,7 @@ fun CultivosScreen(viewModel: HuertoViewModel, onBack: () -> Unit) {
                     uiState.errorPersistencia.orEmpty(),
                     color = MaterialTheme.colorScheme.error
                 )
-                "vacio" -> Text("Todavía no hay cultivos registrados.")
+                "vacio" -> Text("🪴 Todavía no hay cultivos registrados.")
                 else -> LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -415,18 +448,49 @@ fun CultivosScreen(viewModel: HuertoViewModel, onBack: () -> Unit) {
                         ElevatedCard(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .animateItem()
+                                .animateItem(),
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.primaryContainer
+                            ),
                         ) {
-                            Column(Modifier.padding(16.dp)) {
-                                Text(cultivo.nombreComun, style = MaterialTheme.typography.titleMedium)
+                            Column(
+                                Modifier.padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Row(
+                                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    HuertoEmojiBadge("🪴")
+                                    Text(
+                                        cultivo.nombreComun,
+                                        style = MaterialTheme.typography.titleMedium.copy(
+                                            fontWeight = FontWeight.SemiBold
+                                        ),
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                                    )
+                                }
                                 Text(
-                                    "Sector: ${
+                                    "📍 Sector: ${
                                         uiState.sectores.firstOrNull { it.id == cultivo.sectorId }?.nombre
                                             ?: "No disponible"
-                                    }"
+                                    }",
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
                                 )
-                                Text("Estado: ${cultivo.estadoDesarrollo}")
-                                Text("Fecha de siembra: ${cultivo.fechaSiembra}")
+                                Row(
+                                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(
+                                        "🌿 Estado:",
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                                    )
+                                    HuertoStatusChip(cultivo.estadoDesarrollo)
+                                }
+                                Text(
+                                    "🗓️ Fecha de siembra: ${cultivo.fechaSiembra}",
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
                             }
                         }
                     }
@@ -552,95 +616,130 @@ fun TareasScreen(
             Button(onClick = {
                 tareaEnEdicionId = null
                 mostrarFormulario = true
-            }) { Text("Crear y asignar tarea") }
+            }) { Text("➕ Crear y asignar tarea") }
             uiState.errorCargaUsuarios?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             AnimatedVisibility(visible = error != null) {
                 Text(error ?: "", color = MaterialTheme.colorScheme.error)
             }
         }
         AnimatedVisibility(visible = viewModel.tareasAtrasadas.isNotEmpty()) {
-            ElevatedCard(modifier = Modifier.fillMaxWidth().animateContentSize()) {
+            ElevatedCard(
+                modifier = Modifier.fillMaxWidth().animateContentSize(),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.errorContainer
+                )
+            ) {
                 Column(
                     Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Text(
-                        "${viewModel.tareasAtrasadas.size} tareas atrasadas",
-                        color = MaterialTheme.colorScheme.error,
+                        "⚠️ ${viewModel.tareasAtrasadas.size} tareas atrasadas",
+                        color = MaterialTheme.colorScheme.onErrorContainer,
                         style = MaterialTheme.typography.titleMedium
                     )
                     viewModel.tareasAtrasadas.forEach { tarea ->
-                        Text("${tarea.titulo} · fecha límite ${tarea.fechaProgramada}")
+                        Text(
+                            "${tarea.titulo} · fecha límite ${tarea.fechaProgramada}",
+                            color = MaterialTheme.colorScheme.onErrorContainer
+                        )
                     }
                 }
             }
         }
-        Text("Filtrar tareas", style = MaterialTheme.typography.titleMedium)
-        CampoSeleccion(
-            etiqueta = "Estado",
-            opciones = listOf("" to "Todos los estados") +
-                listOf("Pendientes", "Realizadas", "Atrasadas", "Pendiente", "En desarrollo", "Por validar", "Rechazada", "Validada", "Completada")
-                    .map { it to it },
-            seleccionado = estadoFiltro,
-            onSeleccionar = { estadoFiltro = it }
-        )
-        OutlinedTextField(
-            value = fechaFiltro,
-            onValueChange = { fechaFiltro = it },
-            label = { Text("Fecha programada") },
-            placeholder = { Text("AAAA-MM-DD") },
-            supportingText = {
-                Text("Escribe una fecha exacta para filtrar.")
-            },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth()
-        )
-        if (esAdministrador) {
-            CampoSeleccion(
-                etiqueta = "Responsable",
-                opciones = listOf("" to "Todos los responsables") +
-                    uiState.usuariosDisponibles
-                        .filter { it.perfil == "estudiante" }
-                        .map { it.id to it.nombreCompleto },
-                seleccionado = responsableFiltro,
-                onSeleccionar = { responsableFiltro = it }
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.secondaryContainer
             )
+        ) {
+            Column(
+                Modifier.padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    "🔎 Filtrar tareas",
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.SemiBold
+                    ),
+                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                )
+                CampoSeleccion(
+                    etiqueta = "Estado",
+                    opciones = listOf("" to "Todos los estados") +
+                        listOf("Pendientes", "Realizadas", "Atrasadas", "Pendiente", "En desarrollo", "Por validar", "Rechazada", "Validada", "Completada")
+                            .map { it to it },
+                    seleccionado = estadoFiltro,
+                    onSeleccionar = { estadoFiltro = it }
+                )
+                OutlinedTextField(
+                    value = fechaFiltro,
+                    onValueChange = { fechaFiltro = it },
+                    label = { Text("📅 Fecha programada") },
+                    placeholder = { Text("AAAA-MM-DD") },
+                    supportingText = {
+                        Text("Escribe una fecha exacta para filtrar.")
+                    },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (esAdministrador) {
+                    CampoSeleccion(
+                        etiqueta = "👤 Responsable",
+                        opciones = listOf("" to "Todos los responsables") +
+                            uiState.usuariosDisponibles
+                                .filter { it.perfil == "estudiante" }
+                                .map { it.id to it.nombreCompleto },
+                        seleccionado = responsableFiltro,
+                        onSeleccionar = { responsableFiltro = it }
+                    )
+                }
+                TextButton(onClick = {
+                    estadoFiltro = ""
+                    fechaFiltro = ""
+                    responsableFiltro = ""
+                }) { Text("🧹 Limpiar filtros") }
+            }
         }
-        TextButton(onClick = {
-            estadoFiltro = ""
-            fechaFiltro = ""
-            responsableFiltro = ""
-        }) { Text("Limpiar filtros") }
         if (tareasFiltradas.isEmpty()) {
             Text(
-                if (tareas.isEmpty()) "No tienes tareas asignadas."
-                else "No hay tareas que coincidan con los filtros."
+                if (tareas.isEmpty()) "📭 No tienes tareas asignadas."
+                else "🔎 No hay tareas que coincidan con los filtros."
             )
         }
         tareasFiltradas.forEach { tarea ->
             ElevatedCard(
                 onClick = { onTaskClick(tarea.id) },
-                modifier = Modifier.fillMaxWidth().animateContentSize()
+                modifier = Modifier.fillMaxWidth().animateContentSize(),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer
+                )
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Text(tarea.titulo, style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "🧤 ${tarea.titulo}",
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = FontWeight.SemiBold
+                        ),
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
                     HuertoStatusChip(tarea.estado)
-                    Text("Tipo: ${tarea.tipo}")
-                    Text("Fecha programada: ${tarea.fechaProgramada.ifBlank { "Sin fecha programada" }}")
+                    Text("🧩 Tipo: ${tarea.tipo}")
+                    Text("📅 Fecha programada: ${tarea.fechaProgramada.ifBlank { "Sin fecha programada" }}")
                     if (viewModel.tareasAtrasadas.any { it.id == tarea.id }) {
                         HuertoStatusChip("Atrasada")
                     }
                     if (tarea.cultivoId != null) {
-                        Text("Cultivo: ${uiState.cultivos.firstOrNull { it.id == tarea.cultivoId }?.nombreComun ?: "No disponible"}")
+                        Text("🌱 Cultivo: ${uiState.cultivos.firstOrNull { it.id == tarea.cultivoId }?.nombreComun ?: "No disponible"}")
                     }
                     if (esAdministrador && !PermisosHuerto.esTareaCompletada(tarea.estado)) {
                         OutlinedButton(onClick = {
                             tareaEnEdicionId = tarea.id
                             mostrarFormulario = true
-                        }) { Text("Editar tarea") }
+                        }) { Text("✏️ Editar tarea") }
                     }
                     if (esAdministrador && tarea.estado == "Por validar") {
                         OutlinedButton(onClick = {
@@ -648,7 +747,7 @@ fun TareasScreen(
                             motivoRechazo = ""
                             errorMotivoRechazo = false
                             errorOperacionRechazo = null
-                        }) { Text("Rechazar tarea") }
+                        }) { Text("⛔ Rechazar tarea") }
                     }
                 }
             }
@@ -1019,20 +1118,20 @@ fun SensoresScreen(viewModel: HuertoViewModel, onBack: () -> Unit) {
     val uiState = collectHuertoUiState(viewModel)
     ScreenLayout("Sensores del huerto", onBack) {
         Surface(
-            shape = RoundedCornerShape(8.dp),
-            color = MaterialTheme.colorScheme.secondaryContainer,
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.tertiaryContainer,
             modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
         ) {
             Column(Modifier.padding(12.dp)) {
                 Text(
-                    text = "Aviso: Simulación académica / Dato de prueba",
+                    text = "💡 Aviso: Simulación académica / Dato de prueba",
                     style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                    color = MaterialTheme.colorScheme.onTertiaryContainer
                 )
                 Text(
                     text = "Lecturas de demostración; no corresponden a sensores físicos ni activan riego automático.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                    color = MaterialTheme.colorScheme.onTertiaryContainer
                 )
             }
         }
@@ -1045,7 +1144,10 @@ fun SensoresScreen(viewModel: HuertoViewModel, onBack: () -> Unit) {
             ElevatedCard(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .animateContentSize()
+                    .animateContentSize(),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer
+                ),
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(
@@ -1053,7 +1155,19 @@ fun SensoresScreen(viewModel: HuertoViewModel, onBack: () -> Unit) {
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
                     ) {
-                        Text(sector.nombre, style = MaterialTheme.typography.titleMedium)
+                        Row(
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            HuertoEmojiBadge("🌿")
+                            Text(
+                                sector.nombre,
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontWeight = FontWeight.SemiBold
+                                ),
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
                         Surface(
                             shape = RoundedCornerShape(12.dp),
                             color = MaterialTheme.colorScheme.tertiaryContainer
@@ -1066,10 +1180,23 @@ fun SensoresScreen(viewModel: HuertoViewModel, onBack: () -> Unit) {
                             )
                         }
                     }
-                    Text("Humedad del suelo: ${lectura.humedadSuelo}%")
-                    Text("Temperatura ambiental: ${lectura.temperaturaAmbiental} °C")
-                    Text("Humedad ambiental: ${lectura.humedadAmbiental}%")
-                    Text("Origen: ${lectura.origen}", style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        "💧 Humedad del suelo: ${lectura.humedadSuelo}%",
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                    Text(
+                        "🌡️ Temperatura ambiental: ${lectura.temperaturaAmbiental} °C",
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                    Text(
+                        "☁️ Humedad ambiental: ${lectura.humedadAmbiental}%",
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                    Text(
+                        "ℹ️ Origen: ${lectura.origen}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
                     if (lectura.humedadSuelo < 50.0) {
                         HuertoStatusChip("Bajo · pendiente de revisión")
                     }
@@ -1113,37 +1240,49 @@ fun HistorialActividadesScreen(viewModel: HuertoViewModel, onBack: () -> Unit) {
     var desde by rememberSaveable { mutableStateOf("") }
     var hasta by rememberSaveable { mutableStateOf("") }
     ScreenLayout("Historial de actividades", onBack) {
-        CampoSeleccion(
-            etiqueta = "Sector",
-            opciones = listOf("" to "Todos los sectores") + uiState.sectores.map { it.id to it.nombre },
-            seleccionado = sectorFiltro,
-            onSeleccionar = {
-                sectorFiltro = it
-                cultivoFiltro = ""
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.secondaryContainer
+            )
+        ) {
+            Column(
+                Modifier.padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                CampoSeleccion(
+                    etiqueta = "🌱 Sector",
+                    opciones = listOf("" to "Todos los sectores") + uiState.sectores.map { it.id to it.nombre },
+                    seleccionado = sectorFiltro,
+                    onSeleccionar = {
+                        sectorFiltro = it
+                        cultivoFiltro = ""
+                    }
+                )
+                CampoSeleccion(
+                    etiqueta = "🪴 Cultivo",
+                    opciones = listOf("" to "Todos los cultivos") +
+                        uiState.cultivos.filter { sectorFiltro.isBlank() || it.sectorId == sectorFiltro }
+                            .map { it.id to it.nombreComun },
+                    seleccionado = cultivoFiltro,
+                    onSeleccionar = { cultivoFiltro = it }
+                )
+                OutlinedTextField(
+                    value = desde,
+                    onValueChange = { desde = it },
+                    label = { Text("📅 Desde (AAAA-MM-DD)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = hasta,
+                    onValueChange = { hasta = it },
+                    label = { Text("📅 Hasta (AAAA-MM-DD)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
-        )
-        CampoSeleccion(
-            etiqueta = "Cultivo",
-            opciones = listOf("" to "Todos los cultivos") +
-                uiState.cultivos.filter { sectorFiltro.isBlank() || it.sectorId == sectorFiltro }
-                    .map { it.id to it.nombreComun },
-            seleccionado = cultivoFiltro,
-            onSeleccionar = { cultivoFiltro = it }
-        )
-        OutlinedTextField(
-            value = desde,
-            onValueChange = { desde = it },
-            label = { Text("Desde (AAAA-MM-DD)") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth()
-        )
-        OutlinedTextField(
-            value = hasta,
-            onValueChange = { hasta = it },
-            label = { Text("Hasta (AAAA-MM-DD)") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth()
-        )
+        }
         val tareas = viewModel.tareasVisibles.associateBy { it.id }
         val reportes = uiState.reportesProblemas.filter {
             viewModel.esAdministrador || it.usuarioId == uiState.usuarioActual?.id
@@ -1268,18 +1407,29 @@ fun HistorialActividadesScreen(viewModel: HuertoViewModel, onBack: () -> Unit) {
         }.sortedByDescending { it.fecha }
 
         if (items.isEmpty()) {
-            Text("Todavía no hay actividades registradas.")
+            Text("📭 Todavía no hay actividades registradas.")
         }
         items.forEach { item ->
-            ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+            ElevatedCard(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer
+                )
+            ) {
                 Column(
                     Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Text(item.titulo, style = MaterialTheme.typography.titleMedium)
-                    Text(item.descripcion)
+                    Text(
+                        "📋 ${item.titulo}",
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = FontWeight.SemiBold
+                        ),
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                    Text("📝 ${item.descripcion}", color = MaterialTheme.colorScheme.onPrimaryContainer)
                     HuertoStatusChip(item.estado)
-                    Text("Fecha: ${item.fecha}")
+                    Text("🕒 Fecha: ${item.fecha}", color = MaterialTheme.colorScheme.onPrimaryContainer)
                     item.foto?.let { ruta ->
                         HuertoImagen(
                             modelo = ruta,
@@ -1388,19 +1538,38 @@ fun ReportesProblemasScreen(viewModel: HuertoViewModel, onBack: () -> Unit) {
         Button(onClick = {
             error = null
             mostrarFormulario = true
-        }) { Text("Registrar problema") }
+        }) { Text("➕ Registrar problema") }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         uiState.errorReportesProblemas?.let {
             Text(it, color = MaterialTheme.colorScheme.error)
         }
         if (viewModel.esAdministrador) {
-            CampoSeleccion(
-                etiqueta = "Filtrar por estado",
-                opciones = listOf("" to "Todos") +
-                    listOf("Informado", "En revisión", "Atendido", "Cerrado").map { it to it },
-                seleccionado = estadoFiltro,
-                onSeleccionar = { estadoFiltro = it }
-            )
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer
+                )
+            ) {
+                Column(
+                    Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        "🔎 Filtrar reportes",
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = FontWeight.SemiBold
+                        ),
+                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                    )
+                    CampoSeleccion(
+                        etiqueta = "Estado",
+                        opciones = listOf("" to "Todos") +
+                            listOf("Informado", "En revisión", "Atendido", "Cerrado").map { it to it },
+                        seleccionado = estadoFiltro,
+                        onSeleccionar = { estadoFiltro = it }
+                    )
+                }
+            }
         }
         if (uiState.cargandoReportesProblemas) {
             androidx.compose.material3.CircularProgressIndicator()
@@ -1416,8 +1585,8 @@ fun ReportesProblemasScreen(viewModel: HuertoViewModel, onBack: () -> Unit) {
             uiState.errorReportesProblemas == null
         ) {
             Text(
-                if (viewModel.esAdministrador) "No hay problemas reportados."
-                else "Todavía no has reportado problemas."
+                if (viewModel.esAdministrador) "🌿 No hay problemas reportados."
+                else "🌿 Todavía no has reportado problemas."
             )
         }
         reportes.filter { estadoFiltro.isBlank() || it.estado == estadoFiltro }.forEach { reporte ->
@@ -1426,23 +1595,34 @@ fun ReportesProblemasScreen(viewModel: HuertoViewModel, onBack: () -> Unit) {
             val reportante = uiState.usuariosDisponibles
                 .firstOrNull { it.id == reporte.usuarioId }
                 ?: uiState.usuarioActual?.takeIf { it.id == reporte.usuarioId }
-            ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+            ElevatedCard(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer
+                )
+            ) {
                 Column(
                     Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Text(reporte.descripcion, style = MaterialTheme.typography.titleMedium)
-                    Text("Tipo: ${reporte.tipoProblema}")
-                    Text("Sector: ${sector?.nombre ?: "No disponible"}")
-                    Text("Cultivo: ${cultivo?.nombreComun ?: "No especificado"}")
+                    Text(
+                        "🐛 ${reporte.descripcion}",
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = FontWeight.SemiBold
+                        ),
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                    Text("🧩 Tipo: ${reporte.tipoProblema}")
+                    Text("🌱 Sector: ${sector?.nombre ?: "No disponible"}")
+                    Text("🪴 Cultivo: ${cultivo?.nombreComun ?: "No especificado"}")
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Prioridad:")
+                        Text("⚑ Prioridad:")
                         HuertoStatusChip(reporte.prioridad)
                     }
-                    Text("Reportado por: ${reportante?.nombreCompleto ?: "Usuario"}")
-                    Text("Fecha: ${reporte.fechaReporte}")
+                    Text("👤 Reportado por: ${reportante?.nombreCompleto ?: "Usuario"}")
+                    Text("📅 Fecha: ${reporte.fechaReporte}")
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Estado:")
+                        Text("📌 Estado:")
                         HuertoStatusChip(reporte.estado)
                     }
                     EvidenciaFotograficaSection(
@@ -2253,8 +2433,47 @@ private fun ScreenLayout(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         TextButton(onClick = onBack) { Text("Volver") }
-        Text(title, style = MaterialTheme.typography.headlineMedium)
+        Row(
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(
+                text = when {
+                    title.contains("sector", ignoreCase = true) -> "🌱"
+                    title.contains("cultivo", ignoreCase = true) -> "🪴"
+                    title.contains("tarea", ignoreCase = true) -> "🧤"
+                    title.contains("sensor", ignoreCase = true) -> "🌡️"
+                    title.contains("historial", ignoreCase = true) -> "📋"
+                    title.contains("resumen", ignoreCase = true) ||
+                        title.contains("reporte", ignoreCase = true) -> "📊"
+                    title.contains("galería", ignoreCase = true) -> "🖼️"
+                    title.contains("evento", ignoreCase = true) -> "📅"
+                    else -> "🌿"
+                },
+                fontSize = 26.sp
+            )
+            Text(
+                title,
+                style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
         Spacer(Modifier.height(4.dp))
         content()
+    }
+}
+
+@Composable
+private fun HuertoEmojiBadge(emoji: String) {
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+    ) {
+        Text(
+            text = emoji,
+            modifier = Modifier.padding(8.dp),
+            fontSize = 20.sp
+        )
     }
 }
