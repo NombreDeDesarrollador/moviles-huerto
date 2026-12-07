@@ -3,15 +3,40 @@ package com.example.huertolindo
 import com.example.huertolindo.data.remote.BackendCultivoDto
 import com.example.huertolindo.data.remote.BackendSectorDto
 import com.example.huertolindo.data.remote.BackendTareaDto
+import com.example.huertolindo.data.remote.BackendUsuarioRequestDto
 import com.example.huertolindo.data.remote.toBackendRequest as cultivoToBackendRequest
 import com.example.huertolindo.data.remote.toBackendRequest
 import com.example.huertolindo.data.remote.toDomain
 import com.example.huertolindo.domain.model.Tarea
 import com.example.huertolindo.domain.model.TipoTarea
+import com.google.gson.Gson
+import com.google.gson.JsonParser
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class BackendApiDtosTest {
+
+    @Test
+    fun serializaRegistroAdminConElContratoDelEndpointDeUsuarios() {
+        val json = Gson().toJson(
+            BackendUsuarioRequestDto(
+                nombre = "Laura Docente",
+                correo = "laura@huertolindo.cl",
+                password = "Docente2026!",
+                rol = "ADMIN",
+                activo = true
+            )
+        )
+        val request = JsonParser.parseString(json).asJsonObject
+
+        assertEquals("Laura Docente", request.get("nombre").asString)
+        assertEquals("laura@huertolindo.cl", request.get("correo").asString)
+        assertEquals("Docente2026!", request.get("password").asString)
+        assertEquals("ADMIN", request.get("rol").asString)
+        assertEquals(true, request.get("activo").asBoolean)
+        assertFalse(request.has("id"))
+    }
 
     @Test
     fun mapeaSectorRemotoConIdNumerico() {

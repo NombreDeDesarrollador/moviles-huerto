@@ -27,6 +27,14 @@ data class BackendRegistroRequestDto(
     @SerializedName("password") val password: String
 )
 
+data class BackendUsuarioRequestDto(
+    @SerializedName("nombre") val nombre: String,
+    @SerializedName("correo") val correo: String,
+    @SerializedName("password") val password: String,
+    @SerializedName("rol") val rol: String,
+    @SerializedName("activo") val activo: Boolean
+)
+
 data class BackendSectorDto(
     @SerializedName("id") val id: Long,
     @SerializedName("nombre") val nombre: String,

@@ -13,8 +13,8 @@ interface HuertoApiService {
     @POST("auth/registro")
     suspend fun registrarEnBackend(@Body request: BackendRegistroRequestDto): Response<BackendUsuarioDto>
 
-    @POST("auth/registro")
-    suspend fun registrar(@Body usuario: UsuarioDto): Response<UsuarioDto>
+    @POST("usuarios")
+    suspend fun crearUsuario(@Body request: BackendUsuarioRequestDto): Response<BackendUsuarioDto>
 
     @GET("usuarios")
     suspend fun obtenerUsuariosBackend(): Response<List<BackendUsuarioDto>>

@@ -409,6 +409,8 @@ fun DetalleSectorScreen(
 fun CultivosScreen(viewModel: HuertoViewModel, onBack: () -> Unit) {
     val uiState = collectHuertoUiState(viewModel)
     var mostrarFormulario by rememberSaveable { mutableStateOf(false) }
+    var cultivoAEliminar by remember { mutableStateOf<Cultivo?>(null) }
+    var error by rememberSaveable { mutableStateOf<String?>(null) }
     val estadoLista = when {
         uiState.cargandoDatos && uiState.cultivos.isEmpty() -> "cargando"
         uiState.cultivos.isEmpty() && uiState.errorPersistencia != null -> "error"
@@ -427,6 +429,9 @@ fun CultivosScreen(viewModel: HuertoViewModel, onBack: () -> Unit) {
             enabled = uiState.sectores.isNotEmpty() && viewModel.esAdministrador
         ) {
             Text("➕ Crear cultivo")
+        }
+        AnimatedVisibility(visible = error != null) {
+            Text(error.orEmpty(), color = MaterialTheme.colorScheme.error)
         }
         Crossfade(
             targetState = estadoLista,
@@ -491,6 +496,16 @@ fun CultivosScreen(viewModel: HuertoViewModel, onBack: () -> Unit) {
                                     "🗓️ Fecha de siembra: ${cultivo.fechaSiembra}",
                                     color = MaterialTheme.colorScheme.onPrimaryContainer
                                 )
+                                if (viewModel.esAdministrador) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            error = null
+                                            cultivoAEliminar = cultivo
+                                        }
+                                    ) {
+                                        Text("🗑️ Eliminar cultivo")
+                                    }
+                                }
                             }
                         }
                     }
@@ -526,6 +541,22 @@ fun CultivosScreen(viewModel: HuertoViewModel, onBack: () -> Unit) {
                     guardado
                 } else false
             }
+        )
+    }
+    cultivoAEliminar?.let { cultivo ->
+        DialogoConfirmacion(
+            titulo = "Eliminar cultivo",
+            mensaje = "¿Estás seguro de que quieres eliminar el cultivo \"${cultivo.nombreComun}\"?",
+            textoConfirmar = "Eliminar cultivo",
+            onConfirmar = {
+                cultivoAEliminar = null
+                error = if (viewModel.eliminarCultivo(cultivo.id)) {
+                    null
+                } else {
+                    "No se puede eliminar un cultivo asociado a tareas o reportes de problemas."
+                }
+            },
+            onDismiss = { cultivoAEliminar = null }
         )
     }
 }

@@ -28,7 +28,11 @@ interface HuertoRepository {
     suspend fun autenticar(correo: String, password: String): Usuario?
     suspend fun registrarUsuario(usuario: Usuario)
     suspend fun registrarUsuario(usuario: Usuario, password: String) = registrarUsuario(usuario)
-    suspend fun registrarAdministrador(usuario: Usuario, administradorId: String): Boolean
+    suspend fun registrarAdministrador(
+        usuario: Usuario,
+        administradorId: String,
+        password: String
+    ): Boolean
     suspend fun cargarSnapshot(): HuertoSnapshot
     suspend fun cargarSnapshot(usuarioActual: Usuario): HuertoSnapshot = cargarSnapshot()
     suspend fun guardarSector(sector: Sector): Sector

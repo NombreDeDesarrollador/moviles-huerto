@@ -1,6 +1,7 @@
 package com.example.huertolindo.data.repository
 
 import android.content.Context
+import android.database.sqlite.SQLiteConstraintException
 import android.net.Uri
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -16,7 +17,9 @@ import com.example.huertolindo.data.local.mapper.toDomain
 import com.example.huertolindo.data.local.mapper.toEntity
 import com.example.huertolindo.data.remote.HuertoApiService
 import com.example.huertolindo.data.remote.LoginRequestDto
+import com.example.huertolindo.data.remote.BackendResponseException
 import com.example.huertolindo.data.remote.BackendRegistroRequestDto
+import com.example.huertolindo.data.remote.BackendUsuarioRequestDto
 import com.example.huertolindo.data.remote.BackendCultivoDto
 import com.example.huertolindo.data.remote.BackendSectorDto
 import com.example.huertolindo.data.remote.BackendTareaDto
@@ -83,14 +86,14 @@ class RoomHuertoRepository(
 
     private fun <T> Response<T>.requireBody(endpoint: String): T {
         if (!isSuccessful) {
-            throw IllegalStateException("El backend rechazó $endpoint (HTTP ${code()}).")
+            throw BackendResponseException(endpoint, code())
         }
         return body() ?: throw IllegalStateException("El backend no devolvió datos al $endpoint.")
     }
 
     private fun Response<*>.requireSuccessful(endpoint: String) {
         if (!isSuccessful) {
-            throw IllegalStateException("El backend rechazó $endpoint (HTTP ${code()}).")
+            throw BackendResponseException(endpoint, code())
         }
     }
 
@@ -154,27 +157,7 @@ class RoomHuertoRepository(
 
     override suspend fun obtenerUsuarios(): List<Usuario> {
         if (apiService != null) {
-            val response = try {
-                apiService.obtenerUsuariosBackend()
-            } catch (exception: IOException) {
-                android.util.Log.w(
-                    "RoomHuertoRepository",
-                    "El backend no está disponible; se cargarán los usuarios de Room.",
-                    exception
-                )
-                return database.usuarioDao().obtenerTodos().map {
-                    it.toDomain().copy(passwordSalt = "", passwordHash = "")
-                }
-            }
-            if (response.code() == 401 || response.code() == 403) {
-                android.util.Log.i(
-                    "RoomHuertoRepository",
-                    "La sesión no permite listar usuarios; se cargarán los usuarios locales."
-                )
-                return database.usuarioDao().obtenerTodos().map {
-                    it.toDomain().copy(passwordSalt = "", passwordHash = "")
-                }
-            }
+            val response = apiService.obtenerUsuariosBackend()
             val remoteUsers = response.requireBody("usuarios")
                 .map { it.backendUsuarioToDomain() }
             database.withTransaction {
@@ -189,24 +172,17 @@ class RoomHuertoRepository(
 
     override suspend fun autenticar(correo: String, password: String): Usuario? {
         val normalizado = correo.trim().lowercase(Locale.ROOT)
-        try {
-            if (apiService != null) {
-                val response = apiService.login(LoginRequestDto(normalizado, password))
-                if (response.isSuccessful && response.body() != null) {
-                    val respuesta = response.body()!!
-                    if (!respuesta.usuario.activo) return null
-                    val usuarioRemoto = respuesta.usuario.backendUsuarioToDomain()
-                    database.usuarioDao().asegurar(usuarioRemoto.toEntity())
-                    return usuarioRemoto.copy(passwordSalt = "", passwordHash = "")
-                }
-                if (response.code() in 400..499) return null
-                android.util.Log.w(
-                    "RoomHuertoRepository",
-                    "El backend no pudo autenticar la cuenta (${response.code()}); se probará Room."
-                )
+        if (apiService != null) {
+            val response = apiService.login(LoginRequestDto(normalizado, password))
+            if (response.isSuccessful && response.body() != null) {
+                val respuesta = response.body()!!
+                if (!respuesta.usuario.activo) return null
+                val usuarioRemoto = respuesta.usuario.backendUsuarioToDomain()
+                database.usuarioDao().asegurar(usuarioRemoto.toEntity())
+                return usuarioRemoto.copy(passwordSalt = "", passwordHash = "")
             }
-        } catch (exception: Exception) {
-            android.util.Log.w("RoomHuertoRepository", "No se pudo autenticar en el backend; se probará Room.", exception)
+            if (response.code() == 401) return null
+            throw BackendResponseException("iniciar sesión", response.code())
         }
 
         val usuario = database.usuarioDao()
@@ -229,54 +205,77 @@ class RoomHuertoRepository(
 
     override suspend fun registrarUsuario(usuario: Usuario, password: String) {
         if (apiService != null) {
-            try {
-                val response = apiService.registrarEnBackend(
-                    BackendRegistroRequestDto(
-                        nombre = usuario.nombreCompleto,
-                        correo = usuario.correo,
-                        password = password
-                    )
+            val response = apiService.registrarEnBackend(
+                BackendRegistroRequestDto(
+                    nombre = usuario.nombreCompleto,
+                    correo = usuario.correo,
+                    password = password
                 )
-                if (response.isSuccessful) {
-                    val remoteUser = response.body()?.backendUsuarioToDomain()
-                        ?: throw IllegalStateException("El backend no devolvió el usuario registrado.")
-                    database.usuarioDao().insertar(
-                        remoteUser.copy(
-                            tallerAsignado = usuario.tallerAsignado,
-                            passwordSalt = usuario.passwordSalt,
-                            passwordHash = usuario.passwordHash
-                        ).toEntity()
-                    )
-                    return
+            )
+            if (response.code() == 400) {
+                val errorBody = response.errorBody()?.string().orEmpty()
+                if (errorBody.contains("correo ya registrado", ignoreCase = true)) {
+                    throw SQLiteConstraintException("Correo ya registrado")
                 }
-                if (response.code() in 400..499) {
-                    throw IllegalStateException("El backend rechazó el registro (${response.code()}).")
-                }
-                android.util.Log.w(
-                    "RoomHuertoRepository",
-                    "El backend no pudo registrar la cuenta (${response.code()}); se guardará en Room."
-                )
-            } catch (exception: java.io.IOException) {
-                android.util.Log.w("RoomHuertoRepository", "Backend no disponible; se guardará el registro en Room.", exception)
             }
+            val remoteUser = response.requireBody("registrar la cuenta")
+                .backendUsuarioToDomain()
+            database.usuarioDao().insertar(
+                remoteUser.copy(
+                    tallerAsignado = usuario.tallerAsignado,
+                    passwordSalt = usuario.passwordSalt,
+                    passwordHash = usuario.passwordHash
+                ).toEntity()
+            )
+            return
         }
         registrarUsuario(usuario)
     }
 
-    override suspend fun registrarAdministrador(usuario: Usuario, administradorId: String): Boolean =
-        database.withTransaction {
-            val administrador = database.usuarioDao().obtenerPorId(administradorId)
-            if (!PermisosHuerto.esAdministrador(administrador?.perfil) ||
-                !PermisosHuerto.esAdministrador(usuario.perfil)
-            ) {
+    override suspend fun registrarAdministrador(
+        usuario: Usuario,
+        administradorId: String,
+        password: String
+    ): Boolean {
+        val administrador = database.usuarioDao().obtenerPorId(administradorId)
+        if (!PermisosHuerto.esAdministrador(administrador?.perfil) ||
+            !PermisosHuerto.esAdministrador(usuario.perfil)
+        ) {
+            return false
+        }
+
+        val usuarioPersistido = if (apiService == null) {
+            usuario
+        } else {
+            val response = apiService.crearUsuario(
+                BackendUsuarioRequestDto(
+                    nombre = usuario.nombreCompleto,
+                    correo = usuario.correo,
+                    password = password,
+                    rol = "ADMIN",
+                    activo = true
+                )
+            )
+            if (response.code() == 400) {
+                val errorBody = response.errorBody()?.string().orEmpty()
+                if (errorBody.contains("correo ya registrado", ignoreCase = true)) {
+                    throw SQLiteConstraintException("Correo ya registrado")
+                }
+            }
+            if (response.code() == 401 || response.code() == 403) return false
+            val usuarioRemoto = response.requireBody("registrar el administrador")
+            usuario.copy(id = usuarioRemoto.id.toString())
+        }
+
+        return database.withTransaction {
+            val administradorActual = database.usuarioDao().obtenerPorId(administradorId)
+            if (!PermisosHuerto.esAdministrador(administradorActual?.perfil)) {
                 return@withTransaction false
             }
-            try {
-                apiService?.registrar(usuario.toDto())
-            } catch (_: Exception) {}
-            database.usuarioDao().insertar(usuario.toEntity())
+            database.usuarioDao().insertar(usuarioPersistido.toEntity())
             true
         }
+    }
 
     private suspend fun cargarSnapshotLocal(): HuertoSnapshot = HuertoSnapshot(
         sectores = database.sectorDao().obtenerTodos().map { it.toDomain() },

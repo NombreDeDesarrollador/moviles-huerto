@@ -163,7 +163,7 @@ fun RegistroAdministradorScreen(
                             HuertoViewModel.ResultadoRegistroAdministrador.NoAutorizado ->
                                 errorServidor = "Solo un administrador puede registrar otra cuenta."
                             HuertoViewModel.ResultadoRegistroAdministrador.ErrorDeBaseDeDatos ->
-                                errorServidor = "No se pudo crear la cuenta. Inténtalo nuevamente."
+                                errorServidor = "No se pudo guardar la cuenta en el servidor. Inténtalo nuevamente."
                         }
                     }
                 }
